@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs"
 import { config } from "./config.js"
 import { requireAuthentication } from "./auth.js"
 import { OpenCodeService } from "./opencode.js"
+import { DesktopProjectSource } from "./desktop-projects.js"
 import { ModelPinService } from "./model-pins.js"
 import { FavoritePromptService } from "./favorites.js"
 import { PinService } from "./pins.js"
@@ -46,6 +47,7 @@ import type { OpenCodeEvent } from "@opencode/client"
 
 const app = express()
 const openCode = new OpenCodeService(config.openCode)
+const desktopProjects = new DesktopProjectSource()
 const pins = new PinService()
 const modelPins = new ModelPinService()
 const favorites = new FavoritePromptService()
@@ -60,7 +62,7 @@ const update = new UpdateService({ currentVersion: readPackageVersion() })
 // بعيد عن السقف، لكن حلقات الخلل والعواصف بتتوقف بـ 429 + Retry-After
 const pollLimiter = createRateLimiter({ windowMs: 60_000, max: 300 })
 
-const routeContext: RouteContext = { openCode, pins, modelPins, favorites, push, connection, hub, update, pollLimiter }
+const routeContext: RouteContext = { openCode, desktopProjects, pins, modelPins, favorites, push, connection, hub, update, pollLimiter }
 
 // مثبّتات: مصدر الحقيقة الوحيد، فلازم يتغيّر في كل الأجهزة والـ tabs المفتوحة.
 // البثّ من الـ service نفسه مش من الـ routes، فأي تعديل يوصل — حتى اللي

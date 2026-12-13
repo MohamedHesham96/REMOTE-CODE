@@ -1137,6 +1137,37 @@ describe("project list filtering", () => {
     expect(projects.map((project) => project.worktree)).toEqual(["E:/work/fresh", "E:/mSales/app"])
   })
 
+  it("يدمج صفّي مشروع لنفس المجلد ويفضّل هوية الديسكتوب", async () => {
+    const service = new OpenCodeService({ projectDirectory: "E:/mSales/app" })
+    const internals = service as unknown as {
+      client: {
+        project: { list: () => Promise<unknown[]> }
+        session: { list: () => Promise<{ data: unknown[]; cursor: object }> }
+      }
+    }
+    // نفس المجلد بهويتين: المحرك أنشأ هوية جديدة بعد تغيّر تعريف المشروع
+    // (git init) وأبقى القديمة. الديسكتوب يعرف القديمة، والهاتف لازم يطابقها.
+    internals.client = {
+      project: {
+        list: () => Promise.resolve([
+          { id: "desktop-id", canonical: "E:/work/split", time: { created: 10, updated: 10, active: 10 } },
+          { id: "engine-id", canonical: "E:/work/split", time: { created: 30, updated: 30, active: 30 } },
+        ]),
+      },
+      session: {
+        list: () => Promise.resolve({ data: [], cursor: {} }),
+      },
+    }
+
+    const withDesktop = await service.projects(new Set(["desktop-id"]))
+    const split = withDesktop.filter((project) => project.worktree === "E:/work/split")
+    expect(split).toHaveLength(1)
+    expect(split[0]?.id).toBe("desktop-id")
+
+    const withoutDesktop = await service.projects()
+    expect(withoutDesktop.find((project) => project.worktree === "E:/work/split")?.id).toBe("engine-id")
+  })
+
   it("keeps configured and session projects when project.list throws synchronously", async () => {
     const service = new OpenCodeService({ projectDirectory: "E:/mSales/app" })
     const internals = service as unknown as {

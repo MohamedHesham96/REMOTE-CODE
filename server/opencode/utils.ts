@@ -182,6 +182,34 @@ export function folderName(directory: string): string {
   return directory.replace(/[\\/]+$/, "").split(/[\\/]/).filter(Boolean).pop() || directory
 }
 
+// المحرك قد يترك للمجلد الواحد أكثر من صف مشروع: تغيّر تعريفه (مثل `git init`
+// بعد أول فتح) يُنشئ هوية جديدة ويُبقي القديمة. الهاتف يعرض الوحدة بمجلدها،
+// لكن الفلترة بمطابقة `usedProjectIDs` من الديسكتوب — فالاختيار لازم يقع على
+// الهوية التي يعرفها الديسكتوب، وإلا حُجب المشروع رغم أنه مفتوح عنده. عند
+// غياب تفضيل (قاعدة الديسكتوب غير متاحة) نأخذ الأحدث نشاطًا: هي الهوية التي
+// استُخدمت آخر مرة.
+export interface ProjectIdentity {
+  id: string
+  created: number
+  updated: number
+  active: number
+}
+
+export function preferProjectIdentity<T extends ProjectIdentity>(
+  candidate: T,
+  previous: T,
+  preferred: ReadonlySet<string> | null | undefined,
+): T {
+  const candidatePreferred = preferred?.has(candidate.id) === true
+  const previousPreferred = preferred?.has(previous.id) === true
+  if (candidatePreferred !== previousPreferred) {
+    return candidatePreferred ? candidate : previous
+  }
+  const candidateSeen = Math.max(candidate.active, candidate.updated, candidate.created)
+  const previousSeen = Math.max(previous.active, previous.updated, previous.created)
+  return candidateSeen > previousSeen ? candidate : previous
+}
+
 export function isFreeCost(input: number, output: number, cacheRead: number, cacheWrite: number): boolean {
   return (input || 0) === 0 && (output || 0) === 0 && (cacheRead || 0) === 0 && (cacheWrite || 0) === 0
 }

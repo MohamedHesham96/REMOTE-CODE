@@ -6,6 +6,7 @@ import {
   isFilesystemRoot,
   isListableProjectDirectory,
   parseCliVersion,
+  preferProjectIdentity,
   sessionRoots,
   parseStaticCatalog,
 } from "./utils.js"
@@ -213,5 +214,25 @@ describe("parseStaticCatalog", () => {
     expect(items).toEqual([
       { id: "plain", providerID: "acme", name: "Plain", free: false, enabled: false },
     ])
+  })
+})
+
+describe("preferProjectIdentity", () => {
+  const older = { id: "old-id", created: 10, updated: 10, active: 10 }
+  const newer = { id: "new-id", created: 20, updated: 20, active: 20 }
+
+  it("يفضّل هوية الديسكتوب حتى لو كانت الأقدم", () => {
+    expect(preferProjectIdentity(newer, older, new Set(["old-id"]))).toBe(older)
+    expect(preferProjectIdentity(older, newer, new Set(["old-id"]))).toBe(older)
+  })
+
+  it("يرجع للأحدث نشاطًا عند غياب التفضيل", () => {
+    expect(preferProjectIdentity(older, newer, null)).toBe(newer)
+    expect(preferProjectIdentity(newer, older, undefined)).toBe(newer)
+  })
+
+  it("لا يغيّر الصف عند تعادل النشاط", () => {
+    const twin = { id: "twin", created: 20, updated: 20, active: 20 }
+    expect(preferProjectIdentity(twin, newer, null)).toBe(newer)
   })
 })

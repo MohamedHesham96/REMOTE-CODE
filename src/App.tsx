@@ -74,7 +74,8 @@ import { addAttachmentFiles, attachmentRejectionMessage, modelSupports } from ".
 import { appendClipboardText } from "./utils/composer-text"
 import { normalizeProjectPath } from "./utils/paths"
 import { buildProjectSummaries } from "./utils/project-summary"
-import { forgetLastSession, isRequestsEmpty, loadDefaultModel, loadLastSessions, loadPinnedModels, loadRecentProjects, saveDefaultModel, saveLastSession, sessionMatches, sortSessionsByCreated } from "./utils/storage"
+import { forgetLastSession, loadDefaultModel, loadLastSessions, loadPinnedModels, loadRecentProjects, saveDefaultModel, saveLastSession, sessionMatches, sortSessionsByCreated } from "./utils/storage"
+import { canAutoDeleteSession } from "./utils/session-cleanup"
 import { isSettledRequest } from "./utils/task-status"
 import { sameSessionUsage } from "./utils/usage"
 import { buildVoiceContext, buildVoiceExecutors, emptyVoiceContext, type VoiceAppHandlers, type VoiceAppState } from "./voice-agent/app-bindings"
@@ -306,6 +307,10 @@ function App() {
   // على الشاشة ممكن تكون لسه بتاعة المحادثة اللي فاتت. من غير المقارنة دي
   // التثبيت هيستقر على محتوى غلط وميترجعش ينزل للمحادثة الجديدة.
   const contentIdRef = useRef<string | null>(null)
+  // المسودات التي أنشأها هذا الجهاز ولم نؤكد بعد وصول أول رسالة لها. الحذف
+  // التلقائي مقصور عليها: جلسة قادمة من الديسكتوب لو فشل تحميل رسائلها تبدو
+  // "فاضية" في الذاكرة، ومسحها هنا يفقد محادثة حقيقية.
+  const autoDeletableSessionsRef = useRef<Set<string>>(new Set())
   // آخر محتوى نزلنا لآخره — بعد ما يستقر النزول (أو المستخدم يمسك السكول)
   // بنسيبه، عشان ما نطاردش اللي بيرجع يقرا طلب قديم
   const pinnedContentRef = useRef<string | null>(null)
@@ -641,6 +646,10 @@ function App() {
     // الطلبات اللي على الشاشة بقت دي المحادثة دي — التثبيت بيفصل بمعرّفها
     contentIdRef.current = id
     setRequests(next.requests)
+    // أي رسالة فعلية تنزع الجلسة من المسودات القابلة للحذف التلقائي
+    if (next.requests.length > 0) {
+      autoDeletableSessionsRef.current.delete(id)
+    }
     setRequestQuestions(next.questions)
     // نفس المرجع لو الأرقام ما اتغيرتش — يجنّب رندر دائرة السجل بلا داعي
     setSessionUsage((current) => (sameSessionUsage(current, next.usage) ? current : next.usage))
@@ -1469,6 +1478,7 @@ function App() {
     await logout().catch(() => undefined)
     setAuthState("signedOut")
     setProjects([])
+    autoDeletableSessionsRef.current.clear()
     setSelectedProject(null)
     setSessions([])
     setActiveId(null)
@@ -1497,14 +1507,16 @@ function App() {
       setShowSessions(false)
       return
     }
-    // لو الجلسة الحالية فاضية ومفيهاش أي رسالة: امسحها الأول عشان متتراكمش
+    // الحذف التلقائي للمسودة التي أنشأها هذا الجهاز فقط. الجلسة القادمة من
+    // جهاز آخر قد تبدو فاضية لو فشل تحميل رسائلها، فلا يجوز مسحها هنا.
     const currentId = activeIdRef.current
-    if (isRequestsEmpty(requests)) {
+    if (canAutoDeleteSession(currentId, autoDeletableSessionsRef.current, requests)) {
       try {
         await deleteSession(currentId)
       } catch {
         // لو الحذف فشل نكمل للمسودة عادي
       }
+      autoDeletableSessionsRef.current.delete(currentId)
       setSessions((current) => current.filter((session) => session.id !== currentId))
       forgetPinned([currentId])
       setRawStatuses((current) => {
@@ -1531,15 +1543,17 @@ function App() {
       setShowSessions(false)
       return
     }
-    // لو الجلسة اللي خارج منها فاضية: امسحها تلقائيًا
+    // لو الجلسة اللي خارج منها مسودة أنشأها هذا الجهاز وفاضية: امسحها تلقائيًا
     const prevId = activeIdRef.current
-    const prevWasEmpty = prevId && prevId === activeId && isRequestsEmpty(requests)
+    const prevWasEmpty = prevId !== null && prevId === activeId
+      && canAutoDeleteSession(prevId, autoDeletableSessionsRef.current, requests)
     if (prevId && prevWasEmpty && prevId !== nextId) {
       try {
         await deleteSession(prevId)
       } catch {
         // تجاهل خطأ الحذف
       }
+      autoDeletableSessionsRef.current.delete(prevId)
       setSessions((current) => current.filter((session) => session.id !== prevId))
       forgetPinned([prevId])
       setRawStatuses((current) => {
@@ -1646,6 +1660,7 @@ function App() {
     }
     try {
       await deleteSession(session.id)
+      autoDeletableSessionsRef.current.delete(session.id)
       const remaining = sessions.filter((item) => item.id !== session.id)
       setSessions(remaining)
       // مثبّتة كانت؟ التثبيت بيتشال معاها فورًا وإلا هيفضل id ميت في التخزين
@@ -1860,6 +1875,7 @@ function App() {
       if (!sessionId) {
         const created = await createSession(undefined, true)
         sessionId = created.id
+        autoDeletableSessionsRef.current.add(created.id)
         setSessions((current) => sortSessionsByCreated([created, ...current]))
         setActiveId(created.id)
         activeIdRef.current = created.id
@@ -1898,6 +1914,8 @@ function App() {
         updatedAt: now,
       }])
       await sendMessage(sessionId, text, undefined, isNewSession && modelForNewSession ? modelForNewSession : undefined, files)
+      // أول رسالة وصلت المحرك = الجلسة لم تعد مسودة فاضية
+      autoDeletableSessionsRef.current.delete(sessionId)
       if (isNewSession && modelForNewSession) {
         setCurrentModel(modelForNewSession)
         setPendingModel(null)

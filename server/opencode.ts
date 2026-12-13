@@ -16,6 +16,7 @@ import { ensureLocalEndpoint } from "./opencode/service-launch.js"
 import { findActiveTool, toolActivity, toolSignature, usedToolActivities } from "./opencode/activity.js"
 import { unpushedCommitCount } from "./opencode/git-ahead.js"
 import { collectResultFiles } from "./opencode/result-files.js"
+import { listSessionMessages } from "./opencode/messages.js"
 import { sessionUsage, sumUsage } from "./opencode/usage.js"
 import { consoleLang, serverMessage, type ServerLang } from "./i18n.js"
 import type {
@@ -58,6 +59,7 @@ import {
   parseModelString,
   parseStaticCatalog,
   parseCliVersion,
+  preferProjectIdentity,
   PROMPT_DISPATCH_TIMEOUT_MS,
   QUEUED_ID_PREFIX,
   queuedItemId,
@@ -281,6 +283,12 @@ export class OpenCodeService {
       // فشل السجل يبقي المسار كما هو — أفضل من تعطيل الإنشاء
       return directory
     }
+  }
+
+  // المجلد المُعدّ — مشروع التطبيق نفسه. لازم يظهر دايمًا ولو مش من ضمن
+  // مشاريع الديسكتوب، وإلا شاشة الاختيار تبقى فاضية بعد أول تشغيل.
+  get defaultProjectDirectory(): string {
+    return this.options.projectDirectory
   }
 
   private location(directory = this.selectedProjectDirectory): { directory: string } {
@@ -792,7 +800,7 @@ export class OpenCodeService {
     }
   }
 
-  async projects(): Promise<Project[]> {
+  async projects(preferred?: ReadonlySet<string> | null): Promise<Project[]> {
     // مصدران للمجلدات: سجل المشروع في المحرك (`project.list`) وجلسات
     // حيّة. السجل وحده يكفي لعرض مشروع ما بدأ فيه محادثة بعد، والجلسات
     // وحدها تكفي لعميل قديم لا يسجّل — فالجمع يغطّي الاثنين. القاعدة
@@ -804,7 +812,7 @@ export class OpenCodeService {
     const nameByProjectId = new Map<string, string>()
     // المسجَّل بمجلد لا يحمل جلسات: نضيفه الآن بـ canonical الخاص به لا
     // بمجلد جلسة، وإلا اختفى المشروع حتى يُفتح فيه حوار.
-    const registeredByDirectory = new Map<string, { id: string; worktree: string; name?: string; created: number; updated: number }>()
+    const registeredByDirectory = new Map<string, { id: string; worktree: string; name?: string; created: number; updated: number; active: number }>()
     const [registered, sessions] = await Promise.all([
       (async () => {
         try {
@@ -822,13 +830,21 @@ export class OpenCodeService {
       if (!isListableProjectDirectory(project.canonical, home)) {
         continue
       }
-      registeredByDirectory.set(directoryKey(project.canonical), {
+      const candidate = {
         id: project.id,
         worktree: project.canonical,
         name: project.name,
         created: project.time?.created || 0,
         updated: project.time?.updated || 0,
-      })
+        active: project.time?.active || 0,
+      }
+      const key = directoryKey(project.canonical)
+      const previous = registeredByDirectory.get(key)
+      // نفس المجلد بأكثر من صف: الهوية التي يعرفها الديسكتوب أولى (انظر
+      // `preferProjectIdentity`)، وإلا اختفى المشروع من الهاتف رغم ظهوره عنده.
+      // والاسم لا يضيع لو كان في الصف الآخر.
+      const chosen = previous ? preferProjectIdentity(candidate, previous, preferred) : candidate
+      registeredByDirectory.set(key, { ...chosen, name: chosen.name || previous?.name })
     }
 
     // المجلد المُعدّ يظهر دائمًا — حتى قبل أول جلسة — فشاشة الاختيار لا
@@ -1037,8 +1053,7 @@ export class OpenCodeService {
   }
 
   async messages(id: string): Promise<SessionMessageInfo[]> {
-    const response = await this.requireClient().message.list({ sessionID: id, limit: 200 })
-    return response.data
+    return listSessionMessages(this.requireClient(), id)
   }
 
   // تقسيم رسائل الجلسة إلى "طوابق": كل رسالة مستخدم بتبدأ طابق،

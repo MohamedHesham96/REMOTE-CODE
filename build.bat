@@ -160,12 +160,15 @@ echo %C_BRAND%  │%C_RESET%!CT_LP!%C_BOLD%%C_WHITE%%~1%C_RESET%!CT_RP!%C_BRAND%
 endlocal & goto :eof
 
 REM :ready_box <title> <mode> - the payoff panel shown once a mode is up.
+REM The live APP_VERSION is a third centred line, so the last thing on screen
+REM names the running version instead of leaving it only in the banner above.
 :ready_box
 setlocal EnableDelayedExpansion
 call :dash 60 RB_RULE
 echo %C_BRAND%  ╭%RB_RULE%╮%C_RESET%
 call :center "%~1"
 call :center "%~2"
+call :center "%APP_VERSION%"
 echo %C_BRAND%  ╰%RB_RULE%╯%C_RESET%
 endlocal & goto :eof
 

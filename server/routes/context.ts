@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express"
 import type { OpenCodeService } from "../opencode.js"
+import type { DesktopProjectSource } from "../desktop-projects.js"
 import type { ModelPinService } from "../model-pins.js"
 import type { FavoritePromptService } from "../favorites.js"
 import type { PinService } from "../pins.js"
@@ -10,6 +11,7 @@ import type { UpdateService } from "../update.js"
 
 export interface RouteContext {
   openCode: OpenCodeService
+  desktopProjects: DesktopProjectSource
   pins: PinService
   modelPins: ModelPinService
   favorites: FavoritePromptService

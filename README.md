@@ -21,6 +21,21 @@ cd REMOTE-CODE
 
 `build.bat` checks your tools, opens the firewall, creates `.env` with a random access token and push keys, rebuilds the client for the phone's HTTPS origin, then starts everything. Use `.\build.bat prod` for a production build on a single port.
 
+### Start it with Windows
+
+Run `.\service.bat` once. It prepares whatever is missing, opens the firewall port (run it as Administrator once if Windows blocks that), adds a hidden Startup shortcut, and starts the production server in the background right away. After that the server starts whenever you sign in and is restarted automatically if it crashes.
+
+| Command | What it does |
+|---------|--------------|
+| `service.bat` | Install autostart and start now (the default) |
+| `service.bat status` | Show autostart, processes, health, and the newest log |
+| `service.bat stop` / `start` / `restart` | Control the background server |
+| `service.bat logs` | Show the newest server logs |
+| `service.bat rebuild` | Build the current code, then restart |
+| `service.bat uninstall` | Stop and remove autostart |
+
+Autostart runs at sign-in rather than before it on purpose: OpenCode keeps its auth and sessions under your user profile, so running it as a Windows service (as `SYSTEM`) would use the wrong home directory and require administrator rights.
+
 ### Any OS
 
 ```powershell

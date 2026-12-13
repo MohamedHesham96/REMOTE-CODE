@@ -1613,7 +1613,13 @@ html[dir="ltr"] .request-row.request-row-running { box-shadow: inset 3px 0 0 0 v
    تجميل: العنصر span جواه، والـ max-height والـ overflow على صندوق inline
    المتصفح بيتجاهلهم، فالنص كان يتمدّد جوه قائمة الطلبات وزرار "عرض أقل"
    بيقع تحت آخر سطر ، المستخد مطلوب ينزل له. */
-.final-result-text { display: block; margin-top: 8px; max-height: 42vh; overflow-y: auto; overscroll-behavior: auto; color: var(--final-result-text); font-size: 13px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* ردود OpenCode بتيجي بأي لغة، والواجهة نفسها ممكن تكون عربية أو إنجليزية.
+   `direction` الموروث من `<html>` كان بيفرض اتجاه واحد على كل الرد، فسطر
+   إنجليزي جوّه واجهة عربية كان بيتقلب (النقطة آخر السطر تروح أوله، والمسارات
+   والأكواد تتلخبط). `plaintext` بيخلي المتصفح يحدّد اتجاه كل فقرة لوحدها من
+   أول حرف قوي فيها، و`start` بيخلّي المحاذاة تتبع الاتجاه المكتشف مش اتجاه
+   الصفحة. ده بيغطي النص الكامل والمعاينة المطوية والنتيجة المباشرة مع بعض. */
+.final-result-text { display: block; margin-top: 8px; max-height: 42vh; overflow-y: auto; overscroll-behavior: auto; color: var(--final-result-text); font-size: 13px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
 /* النص المطوي (نتيجة نهائية/مباشرة/سؤال) يقف عند ٦ أسطر بصرية بالظبط —
    القصّ بعدد `\n` في الجافاسكربت لا يكفي مع الفقرات الطويلة بلا فواصل،
    فالـ clamp البصري هو الضمانة. الموسّع يشيل القيد ويرجع النص كاملًا. */
@@ -1635,7 +1641,7 @@ html[dir="ltr"] .request-row.request-row-running { box-shadow: inset 3px 0 0 0 v
    تلفّ في سطرها بدل ما تسحب العرض. */
 .md-table-wrap { display: block; margin: 10px 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 1px; }
 .md-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.7; white-space: normal; }
-.md-table th, .md-table td { padding: 8px 11px; border-bottom: 1px solid var(--border); border-inline-end: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.md-table th, .md-table td { padding: 8px 11px; border-bottom: 1px solid var(--border); border-inline-end: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .md-table th:last-child, .md-table td:last-child { border-inline-end: 0; }
 .md-table tbody tr:last-child td { border-bottom: 0; }
 .md-table thead th { color: var(--text-strong); background: var(--accent-soft-bg2); font-weight: 800; }
@@ -1694,7 +1700,7 @@ html[dir="ltr"] .request-row.request-row-running { box-shadow: inset 3px 0 0 0 v
 .history-question { border-bottom: 1px dashed var(--border); }
 .history-question p { margin: 7px 0 8px; color: var(--text-body); font-size: 12.5px; font-weight: 600; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .history-label { color: var(--task-request-label); font-size: 10px; font-weight: 800; }
-.history-answer .history-result-text { margin-top: 7px; max-height: 320px; overflow-y: auto; color: var(--final-result-text); background: rgba(var(--teal-rgb), 0.06); border: 1px solid rgba(var(--teal-rgb), 0.28); border-radius: 1px; padding: 10px 12px; font-size: 12.5px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
+.history-answer .history-result-text { margin-top: 7px; max-height: 320px; overflow-y: auto; color: var(--final-result-text); background: rgba(var(--teal-rgb), 0.06); border: 1px solid rgba(var(--teal-rgb), 0.28); border-radius: 1px; padding: 10px 12px; font-size: 12.5px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
 /* المطوي يقف عند ٦ أسطر بصرية مثل بطاقة الطلب — الأسبقية أعلى من
    `overflow-y: auto` أعلاه عشان الـ clamp يتطبق فعلًا. */
 .history-answer .history-result-text.is-collapsed { display: -webkit-box; line-clamp: 6; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
